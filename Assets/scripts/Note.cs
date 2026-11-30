@@ -24,6 +24,11 @@ public class Note : MonoBehaviour
     [Header("Drag")]
     public float holdToDragTime = 0.4f;   // hold this long to start dragging
 
+    [Header("Firebase")]
+    public string locationId;
+    public string firebaseKey;
+    public bool fromFirebase;
+
     // private state — inside the class
     bool isExpanded;
     Vector3 baseScale;
@@ -46,7 +51,7 @@ public class Note : MonoBehaviour
     public void EndPress()                // wire to Select Exited
     {
         pressed = false;
-        if (dragging) { dragging = false; return; }  // was a drag → keep new spot
+        if (dragging) { dragging = false; if(fromFirebase) NoteFirebase.SetPosition(locationId, firebaseKey, transform.localPosition); return; }  // was a drag → keep new spot
         OnTapped();                                   // quick tap → expand/collapse
     }
 
@@ -105,6 +110,9 @@ public class Note : MonoBehaviour
         UpdateHeartText();
         PlayPop();
 
+        if (fromFirebase)
+            NoteFirebase.SetHearts(locationId, firebaseKey, hearts);
+
         if (heartRoutine != null) StopCoroutine(heartRoutine);
         heartRoutine = StartCoroutine(PunchHeartText());
     }
@@ -127,6 +135,15 @@ public class Note : MonoBehaviour
     {
         if (audioSource != null && popClip != null)
             audioSource.PlayOneShot(popClip);
+    }
+
+    public void InitFirebase(string locId, string key, int savedHearts)
+    {
+        locationId = locId;
+        firebaseKey = key;
+        hearts = savedHearts;
+        fromFirebase = true;
+        UpdateHeartText();
     }
 
     System.Collections.IEnumerator Punch()

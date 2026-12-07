@@ -64,18 +64,18 @@ public class NoteSpawner : MonoBehaviour
         string title = titleInput.text;
         if (string.IsNullOrWhiteSpace(title)) return;
 
-        var clusterObj = GameObject.FindGameObjectWithTag("NoteCluster");
-        if (clusterObj == null) { Debug.Log("Scan the marker first!"); return; }
+        // var clusterObj = GameObject.FindGameObjectWithTag("NoteCluster"); #for now this is used for testing, but we want to spawn notes around the active marker instead
+        // if (clusterObj == null) { Debug.Log("Scan the marker first!"); return; }
 
         float angle = noteCount * 60f * Mathf.Deg2Rad;   // make sure it's 60f, not 0f
         Vector3 offset = new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
 
-        GameObject go = Instantiate(notePrefab, clusterObj.transform);
-        go.transform.localPosition = offset;
-        go.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
+        // GameObject go = Instantiate(notePrefab, clusterObj.transform); #Same as above, we want to spawn notes around the active marker instead
+        // go.transform.localPosition = offset;
+        // go.transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
 
-        var note = go.GetComponentInChildren<Note>();
-        if (note != null) note.SetText(title, infoInput.text);
+        // var note = go.GetComponentInChildren<Note>();
+        // if (note != null) note.SetText(title, infoInput.text);
 
         NoteData data = new NoteData
         {

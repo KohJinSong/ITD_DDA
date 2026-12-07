@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>management</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<script type="module">
+    // Import the functions you need from the SDKs you need
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+    import {
+        getDatabase, ref, onValue, remove
+    } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+
+
+    // TODO: Add SDKs for Firebase products that you want to use
+    // https://firebase.google.com/docs/web/setup#available-libraries
+
+    // Your web app's Firebase configuration
+    const firebaseConfig = {
+        apiKey: "AIzaSyBlH5cqAyDl27ASio8CxCm8Ixb0CCeJEzI",
+        authDomain: "itd-dda-5c195.firebaseapp.com",
+        databaseURL: "https://itd-dda-5c195-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "itd-dda-5c195",
+        storageBucket: "itd-dda-5c195.firebasestorage.app",
+        messagingSenderId: "653451461346",
+        appId: "1:653451461346:web:c5f15ba09f6549724714bb"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+
+    const db = getDatabase();
+    const notesRef = ref(db, "notes");
+
+    const notesContainer = document.getElementById("notesContainer");
+    const statusText = document.getElementById("statusText");
+    const totalNotesText = document.getElementById("totalNotes");
+    const totalLocationsText = document.getElementById("totalLocations");
+
+    getNoteData();
+
+    function getNoteData() {
+        // onValue automatically refreshes the dashboard when Firebase changes
+        onValue(notesRef, (snapshot) => {
+            try {
+                if (snapshot.exists()) {
+                    renderNotes(snapshot);
+                    statusText.textContent = "Live dashboard connected.";
+                } else {
+                    notesContainer.innerHTML = `
+                        <div class="empty-message">
+                            <h2>No notes found</h2>
+                            <p>There are currently no Campus Whispers notes in Firebase.</p>
+                        </div>
+                    `;
+                    totalNotesText.textContent = "0";
+                    totalLocationsText.textContent = "0";
+                    statusText.textContent = "Connected, but no notes found.";
+                }
+            } catch (error) {
+                console.log("Error getNoteData: " + error);
+                statusText.textContent = "Error loading notes.";
+            }
+        }, (error) => {
+            console.log("Firebase read error: " + error);
+            statusText.textContent = "Failed to connect to Firebase.";
+        });
+    } // end getNoteData
+
+    function renderNotes(snapshot) {
+        let content = "";
+        let totalNotes = 0;
+        let totalLocations = 0;
+
+        snapshot.forEach((locationSnapshot) => {
+            const locationId = locationSnapshot.key;
+            const notesObject = locationSnapshot.val();
+
+            if (!notesObject) {
+                return;
+            }
+
+            totalLocations++;
+
+            // Convert object into array so we can sort by timestamp
+            const noteEntries = Object.entries(notesObject);
+
+            // Newest note first
+            noteEntries.sort((a, b) => {
+                const timeA = a[1].timestamp || 0;
+                const timeB = b[1].timestamp || 0;
+                return timeB - timeA;
+            });
+
+            let noteCards = "";
+
+            noteEntries.forEach(([noteId, note]) => {
+                totalNotes++;
+                noteCards += createNoteCard(locationId, noteId, note);
+            });
+
+            content += `
+                <section class="location-section">
+                    <h2 class="location-title">📍 ${escapeHTML(locationId)}</h2>
+                    <div class="notes-grid">
+                        ${noteCards}
+                    </div>
+                </section>
+            `;
+        });
+
+        notesContainer.innerHTML = content;
+        totalNotesText.textContent = totalNotes;
+        totalLocationsText.textContent = totalLocations;
+    } // end renderNotes
+
+    function createNoteCard(locationId, noteId, note) {
+        const title = note.title || "Untitled Note";
+        const info = note.info || "";
+        const hearts = note.hearts || 0;
+        const timestamp = formatTime(note.timestamp);
+
+        const posX = note.posX !== undefined ? note.posX : 0;
+        const posY = note.posY !== undefined ? note.posY : 0;
+        const posZ = note.posZ !== undefined ? note.posZ : 0;
+
+        return `
+            <article class="note-card">
+                <h2>${escapeHTML(title)}</h2>
+
+                <div class="note-info">
+                    ${escapeHTML(info)}
+                </div>
+
+                <p class="note-detail">❤️ Hearts: ${hearts}</p>
+                <p class="note-detail">🕒 Posted: ${timestamp}</p>
+                <p class="note-detail">
+                    Firebase Key: ${escapeHTML(noteId)}
+                </p>
+
+                <button
+                    class="delete-btn"
+                    data-location="${escapeHTML(locationId)}"
+                    data-note="${escapeHTML(noteId)}"
+                >
+                    Delete Note
+                </button>
+            </article>
+        `;
+    } // end createNoteCard
+
+    // Handles all delete button clicks
+    notesContainer.addEventListener("click", (event) => {
+        const deleteButton = event.target.closest(".delete-btn");
+
+        if (!deleteButton) {
+            return;
+        }
+
+        const locationId = deleteButton.dataset.location;
+        const noteId = deleteButton.dataset.note;
+
+        deleteNote(locationId, noteId);
+    });
+
+    function deleteNote(locationId, noteId) {
+        const confirmDelete = confirm(
+            "Are you sure you want to delete this note?\n\n" +
+            "Location: " + locationId + "\n" +
+            "Note ID: " + noteId
+        );
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        remove(ref(db, "notes/" + locationId + "/" + noteId))
+            .then(() => {
+                console.log("Deleted note: " + noteId);
+                statusText.textContent = "Note deleted successfully.";
+            })
+            .catch((error) => {
+                console.log("Delete error: " + error);
+                statusText.textContent = "Failed to delete note.";
+                alert("Failed to delete the note. Check the browser console.");
+            });
+    } // end deleteNote
+
+    function formatTime(timestamp) {
+        if (!timestamp) {
+            return "No timestamp";
+        }
+
+        const date = new Date(Number(timestamp));
+        return date.toLocaleString();
+    } // end formatTime
+
+    // Prevent user note text from breaking the dashboard HTML
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (character) => {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            }[character];
+        });
+    } // end escapeHTML
+</script>
+
+
+<body>
+    <header>
+        <h1>Campus Whispers Dashboard</h1>
+        <p>Monitor and delete AR notes from Firebase.</p>
+    </header>
+
+    <main>
+        <div class="stats">
+            <div class="stat-box">
+                <strong id="totalLocations">0</strong>
+                Locations
+            </div>
+
+            <div class="stat-box">
+                <strong id="totalNotes">0</strong>
+                Notes
+            </div>
+        </div>
+
+        <div id="statusText" class="status">
+            Loading notes...
+        </div>
+
+        <div id="notesContainer">
+            <div class="empty-message">
+                <h2>Loading...</h2>
+                <p>Please wait while Firebase connects.</p>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
